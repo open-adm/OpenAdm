@@ -96,15 +96,7 @@ public sealed class CreatePedidoService : ICreatePedidoService
         var itensTabelaDePrecoDictionary = itensTabelaDePreco
             .ToDictionary(x => (x.ProdutoId, x.PesoId, x.TamanhoId));
 
-        var estoques = await _estoqueRepository.GetPosicaoEstoqueDosProdutosAsync(produtosIds);
-        var estoquesReservados = await _itensPedidoRepository.ObterEstoquesReservadosAsync(produtosIds);
-
-        var reservadosDictionary = estoquesReservados
-            .ToDictionary(x => (x.ProdutoId, x.PesoId, x.TamanhoId));
-
-        var estoquesDictionary = estoques
-            .ToDictionary(x => (x.ProdutoId, x.PesoId, x.TamanhoId));
-
+        var itensParaValidar = new List<(Produto Produto, Guid? PesoId, Guid? TamanhoId, decimal Quantidade)>();
         foreach (var item in pedidoCreateDto.ItensQuantidadesValidas)
         {
             if (!itensTabelaDePrecoDictionary.TryGetValue((item.ProdutoId, item.PesoId, item.TamanhoId),
@@ -115,26 +107,13 @@ public sealed class CreatePedidoService : ICreatePedidoService
             }
 
             item.ValorUnitario = usuario.IsAtacado ? itemTabela.ValorUnitarioAtacado : itemTabela.ValorUnitarioVarejo;
+            itensParaValidar.Add((itemTabela.Produto, item.PesoId, item.TamanhoId, item.Quantidade));
+        }
 
-            if (configuracaoDePedido.VendaDeProdutoComEstoque || itemTabela.Produto.VendaSomenteComEstoqueDisponivel)
-            {
-                if (!estoquesDictionary.TryGetValue((item.ProdutoId, item.PesoId, item.TamanhoId), out var estoque))
-                {
-                    return (ResultPartner<CriarPedidoViewModel>)
-                        $"Não foi possível localizar o estoque do produto: {itemTabela.Produto.Descricao}";
-                }
-
-                reservadosDictionary.TryGetValue((item.ProdutoId, item.PesoId, item.TamanhoId), out var reservado);
-
-                var posicaoEstoque = new PosicaoEstoqueModel(estoque.Quantidade, reservado?.QuantidadeReservada ?? 0,
-                    estoque.Produto.ExigeEstoqueDisponivel(configuracaoDePedido.VendaDeProdutoComEstoque));
-
-                if (!posicaoEstoque.PossuiDisponivel(item.Quantidade))
-                {
-                    return (ResultPartner<CriarPedidoViewModel>)
-                        $"Não há estoque disponível do produto: {itemTabela.Produto.Descricao}, a quantidade disponível é : {posicaoEstoque.Disponivel}";
-                }
-            }
+        var erroEstoque = await ValidarEstoqueAsync(itensParaValidar, configuracaoDePedido.VendaDeProdutoComEstoque);
+        if (erroEstoque is not null)
+        {
+            return (ResultPartner<CriarPedidoViewModel>)erroEstoque;
         }
 
         pedido.ProcessarItensPedido(pedidoCreateDto.ItensQuantidadesValidas);
@@ -172,5 +151,43 @@ public sealed class CreatePedidoService : ICreatePedidoService
         resultado.Redirect = $"/pedido/cobranca/{pedido.Id}";
 
         return (ResultPartner<CriarPedidoViewModel>)resultado;
+    }
+
+    public async Task<string?> ValidarEstoqueAsync(
+        IEnumerable<(Produto Produto, Guid? PesoId, Guid? TamanhoId, decimal Quantidade)> itens,
+        bool vendaDeProdutoComEstoque)
+    {
+        var itensComControle = itens
+            .Where(item => item.Produto.ExigeEstoqueDisponivel(vendaDeProdutoComEstoque))
+            .ToList();
+
+        if (itensComControle.Count == 0)
+        {
+            return null;
+        }
+
+        var produtosIds = itensComControle.Select(item => item.Produto.Id).Distinct().ToList();
+        var estoques = await _estoqueRepository.GetPosicaoEstoqueDosProdutosAsync(produtosIds);
+        var reservas = await _itensPedidoRepository.ObterEstoquesReservadosAsync(produtosIds);
+        var estoquesPorVariacao = estoques.ToDictionary(x => (x.ProdutoId, x.PesoId, x.TamanhoId));
+        var reservasPorVariacao = reservas.ToDictionary(x => (x.ProdutoId, x.PesoId, x.TamanhoId));
+
+        foreach (var variacao in itensComControle.GroupBy(item => (item.Produto.Id, item.PesoId, item.TamanhoId)))
+        {
+            var produto = variacao.First().Produto;
+            if (!estoquesPorVariacao.TryGetValue(variacao.Key, out var estoque))
+            {
+                return $"Não foi possível localizar o estoque do produto: {produto.Descricao}";
+            }
+
+            reservasPorVariacao.TryGetValue(variacao.Key, out var reserva);
+            var posicao = new PosicaoEstoqueModel(estoque.Quantidade, reserva?.QuantidadeReservada ?? 0, true);
+            if (!posicao.PossuiDisponivel(variacao.Sum(item => item.Quantidade)))
+            {
+                return $"Não há estoque disponível do produto: {produto.Descricao}, a quantidade disponível é : {posicao.Disponivel}";
+            }
+        }
+
+        return null;
     }
 }

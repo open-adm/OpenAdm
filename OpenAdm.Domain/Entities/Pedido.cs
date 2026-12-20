@@ -90,6 +90,34 @@ public sealed class Pedido : BaseEntity
         DataDeAtualizacao = DateTime.UtcNow;
     }
 
+    public Pedido Copiar()
+    {
+        var agora = DateTime.UtcNow;
+        var copia = new Pedido(Guid.NewGuid(), agora, agora, 0, StatusPedido.Aberto, UsuarioId, null,
+            RepresentanteId, TabelaDePrecoId);
+
+        copia.ProcessarItensPedido(ItensPedido
+            .Where(item => item.Ativo && item.Quantidade > 0)
+            .Select(item => new ItemPedidoModel
+            {
+                ProdutoId = item.ProdutoId,
+                PesoId = item.PesoId,
+                TamanhoId = item.TamanhoId,
+                Quantidade = item.Quantidade,
+                ValorUnitario = item.ValorUnitario
+            }));
+
+        if (EnderecoEntrega is { } endereco)
+        {
+            copia.EnderecoEntrega = new EnderecoEntregaPedido(
+                endereco.Cep, endereco.Logradouro, endereco.Bairro, endereco.Localidade,
+                endereco.Complemento, endereco.Numero, endereco.Uf, copia.Id,
+                endereco.ValorFrete, endereco.TipoFrete, Guid.NewGuid());
+        }
+
+        return copia;
+    }
+
     public void ProcessarItensPedido(IEnumerable<ItemPedidoModel> itensPedidoModels)
     {
         ItensPedido = itensPedidoModels

@@ -23,6 +23,7 @@ public static class DependencyInjectyApplication
         services.AddScoped<ICnpjConsultaService, CnpjConsultaService>();
         services.AddScoped<ICancelarPedido, CancelarPedido>();
         services.AddScoped<ICreatePedidoAdmService, CreatePedidoAdmService>();
+        services.AddScoped<CopiarPedidoService>();
         services.AddScoped<ITransacaoFinanceiraService, TransacaoFinanceiraService>();
         services.AddScoped<IEnderecoEntregaPedidoService, EnderecoEntregaPedidoService>();
         services.AddScoped<IConfiguracaoDePagamentoService, ConfiguracaoDePagamentoService>();

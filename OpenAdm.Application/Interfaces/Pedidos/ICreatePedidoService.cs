@@ -8,5 +8,9 @@ namespace OpenAdm.Application.Interfaces.Pedidos;
 
 public interface ICreatePedidoService
 {
+    Task<string?> ValidarEstoqueAsync(
+        IEnumerable<(Produto Produto, Guid? PesoId, Guid? TamanhoId, decimal Quantidade)> itens,
+        bool vendaDeProdutoComEstoque);
+
     Task<ResultPartner<CriarPedidoViewModel>> CreatePedidoAsync(PedidoCreateDto pedidoCreateDto);
 }

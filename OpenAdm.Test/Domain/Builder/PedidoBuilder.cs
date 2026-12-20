@@ -12,6 +12,7 @@ public class PedidoBuilder
     private readonly long _numero;
     private StatusPedido _statusPedido;
     private Guid _usuarioId;
+    private decimal? _valorFrete;
     private Guid? _representanteId;
     private Guid? _tabelaDePrecoId;
     private Usuario? _usuario;
@@ -67,6 +68,12 @@ public class PedidoBuilder
         return this;
     }
 
+    public PedidoBuilder ComFrete(decimal valorFrete)
+    {
+        _valorFrete = valorFrete;
+        return this;
+    }
+
     public PedidoBuilder ComProdutos(params (Produto produto, decimal quantidade, decimal valorUnitario)[] produtos)
     {
         _produtos = produtos;
@@ -86,6 +93,13 @@ public class PedidoBuilder
             .ComQuantidade(x.quantidade)
             .ComValorUnitario(x.valorUnitario)
             .Build()).ToList() ?? _itensPedido;
+        if (_valorFrete is { } valorFrete)
+        {
+            pedido.EnderecoEntrega = new EnderecoEntregaPedido(
+                "01310100", "Avenida Paulista", "Bela Vista", "São Paulo", "", "100", "SP",
+                pedido.Id, valorFrete, "1", Guid.NewGuid());
+        }
+
         return pedido;
     }
 
