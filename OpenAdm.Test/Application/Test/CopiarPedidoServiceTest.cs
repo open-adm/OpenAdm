@@ -1,3 +1,4 @@
+using OpenAdm.Application.HttpClient.Interfaces;
 using OpenAdm.Application.Interfaces;
 using OpenAdm.Application.Models.ConfiguracaoDoSistema;
 using OpenAdm.Application.Models.Pedidos;
@@ -36,7 +37,8 @@ public sealed class CopiarPedidoServiceTest
             _estoqueRepository.Object,
             Mock.Of<IConfiguracaoDeFreteService>(MockBehavior.Strict),
             _itensPedidoRepository.Object,
-            Mock.Of<ICobrancaPedidoEcommerceRepository>(MockBehavior.Strict));
+            Mock.Of<ICobrancaPedidoEcommerceRepository>(MockBehavior.Strict),
+            Mock.Of<IHttpClientMercadoPagoSdk>(MockBehavior.Strict));
 
         _produto = ProdutoBuilder.Init().VendaSomenteComEstoqueDisponivel().Build();
         _origem = PedidoBuilder.Init().ComUsuario(UsuarioBuilder.Init().Build())

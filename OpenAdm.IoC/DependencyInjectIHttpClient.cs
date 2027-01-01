@@ -15,7 +15,6 @@ public static class DependencyInjectIHttpClient
         string urlApiViaCep,
         IConfiguration configuration)
     {
-
         var urlApiFrete = configuration["ApiFrete:BaseUrl"]!;
         var userAgentFrete = configuration["ApiFrete:UserAgent"]!;
         var urlApiMercadoPago = configuration["ApiMercadoPago:BaseUrl"]!;
@@ -34,6 +33,9 @@ public static class DependencyInjectIHttpClient
 
         services.AddHttpClient(HttpServiceEnum.MercadoPago.ToString(),
             x => { x.BaseAddress = new Uri(urlApiMercadoPago); });
+
+        services.AddScoped<IHttpClientMercadoPagoSdk, HttpClientMercadoPagoSdk>();
+
         services.AddHttpClient(HttpServiceEnum.CepHttpService.ToString(), x => { x.BaseAddress = new Uri(urlApiCep); });
         services.AddHttpClient(HttpServiceEnum.ConsultaCnpjMinhaReceita.ToString(),
             x => { x.BaseAddress = new Uri(urlApiConsultaCnpjMinhaReceita); });

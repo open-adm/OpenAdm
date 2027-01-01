@@ -1,0 +1,43 @@
+name: Docker Image CI
+
+on:
+  push:
+    branches: ["checkout_pro_mercado_pago"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Restore
+        run: |
+          dotnet restore ./OpenAdm.Api
+
+      - name: Build
+        run: |
+          dotnet build ./OpenAdm.Api --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test ./OpenAdm.Test --configuration Release
+
+      # 🔐 Login seguro
+      - name: Login Docker Hub
+        run: echo "${{ secrets.DOCKER_HUB_KEY }}" | docker login -u brunobentocaina --password-stdin
+
+      # 🐳 Build API
+      - name: Build API Image
+        run: |
+          docker build -f OpenAdm.Api/Dockerfile . \
+          -t brunobentocaina/open-adm-api:checkout_pro_mercado_pago \
+
+      # 🚀 Push API
+      - name: Push API
+        run: |
+          docker push brunobentocaina/open-adm-api:checkout_pro_mercado_pago

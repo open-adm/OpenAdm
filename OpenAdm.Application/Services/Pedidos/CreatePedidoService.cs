@@ -1,4 +1,5 @@
 ﻿using OpenAdm.Application.Dtos.Pedidos;
+using OpenAdm.Application.HttpClient.Interfaces;
 using OpenAdm.Application.Interfaces;
 using OpenAdm.Application.Interfaces.Pedidos;
 using OpenAdm.Application.Models.Pedidos;
@@ -22,6 +23,7 @@ public sealed class CreatePedidoService : ICreatePedidoService
     private readonly IConfiguracaoDeFreteService _configuracaoDeFreteService;
     private readonly IItensPedidoRepository _itensPedidoRepository;
     private readonly ICobrancaPedidoEcommerceRepository _cobrancaPedidoEcommerceRepository;
+    private readonly IHttpClientMercadoPagoSdk _httpClientMercadoPagoSdk;
 
     public CreatePedidoService(
         IPedidoRepository pedidoRepository,
@@ -33,7 +35,8 @@ public sealed class CreatePedidoService : ICreatePedidoService
         IEstoqueRepository estoqueRepository,
         IConfiguracaoDeFreteService configuracaoDeFreteService,
         IItensPedidoRepository itensPedidoRepository,
-        ICobrancaPedidoEcommerceRepository cobrancaPedidoEcommerceRepository)
+        ICobrancaPedidoEcommerceRepository cobrancaPedidoEcommerceRepository,
+        IHttpClientMercadoPagoSdk httpClientMercadoPagoSdk)
     {
         _pedidoRepository = pedidoRepository;
         _processarPedidoService = processarPedidoService;
@@ -45,6 +48,7 @@ public sealed class CreatePedidoService : ICreatePedidoService
         _configuracaoDeFreteService = configuracaoDeFreteService;
         _itensPedidoRepository = itensPedidoRepository;
         _cobrancaPedidoEcommerceRepository = cobrancaPedidoEcommerceRepository;
+        _httpClientMercadoPagoSdk = httpClientMercadoPagoSdk;
     }
 
     public async Task<ResultPartner<CriarPedidoViewModel>> CreatePedidoAsync(PedidoCreateDto pedidoCreateDto)
@@ -150,6 +154,29 @@ public sealed class CreatePedidoService : ICreatePedidoService
 
         resultado.Redirect = $"/pedido/cobranca/{pedido.Id}";
 
+        foreach (var item in pedido.ItensPedido)
+        {
+            item.Produto = itensParaValidar.FirstOrDefault(x => x.Produto.Id == item.ProdutoId).Produto;
+        }
+
+        var resultadoMercadoPago = await _httpClientMercadoPagoSdk.CriarPreferenciaAsync(new()
+        {
+            Itens = pedido.ItensPedido
+                .Select(x => new PreferenciaItemRequest()
+                {
+                    CategoriaId = x.Produto.CategoriaId.ToString(),
+                    Descricao = x.Produto.Descricao,
+                    Id = x.Produto.Id.ToString(),
+                    Quantidade = (int)x.Quantidade,
+                    Titulo = x.Produto.Descricao,
+                    UrlImagem = x.Produto.UrlFoto,
+                    ValorUnitario = x.ValorUnitario
+                }).ToList()
+        }, pedido.Id);
+
+        resultado.InitPoint = resultadoMercadoPago.InitPoint;
+        resultado.PrefenciaId = resultadoMercadoPago.PreferenceId;
+
         return (ResultPartner<CriarPedidoViewModel>)resultado;
     }
 
@@ -184,7 +211,8 @@ public sealed class CreatePedidoService : ICreatePedidoService
             var posicao = new PosicaoEstoqueModel(estoque.Quantidade, reserva?.QuantidadeReservada ?? 0, true);
             if (!posicao.PossuiDisponivel(variacao.Sum(item => item.Quantidade)))
             {
-                return $"Não há estoque disponível do produto: {produto.Descricao}, a quantidade disponível é : {posicao.Disponivel}";
+                return
+                    $"Não há estoque disponível do produto: {produto.Descricao}, a quantidade disponível é : {posicao.Disponivel}";
             }
         }
 

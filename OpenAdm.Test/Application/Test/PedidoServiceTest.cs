@@ -4,6 +4,7 @@ using OpenAdm.Application.Services.Pedidos;
 using OpenAdm.Domain.Model.Pedidos;
 using OpenAdm.Application.Dtos.Pedidos;
 using OpenAdm.Application.Dtos.Parceiros;
+using OpenAdm.Application.HttpClient.Interfaces;
 using OpenAdm.Application.Models.ConfiguracoesDePagamentos;
 using OpenAdm.Application.Models.ConfiguracaoDoSistema;
 using OpenAdm.Domain.Entities;
@@ -23,6 +24,7 @@ public class PedidoServiceTest
     private readonly Mock<IConfiguracaoDeFreteService> _configuracaoDeFreteServiceMock;
     private readonly Mock<IItensPedidoRepository> _itensPedidoRepository;
     private readonly Mock<ICobrancaPedidoEcommerceRepository> _cobrancaPedidoEcommerceRepository;
+    private readonly Mock<IHttpClientMercadoPagoSdk> _httpClientMercadoPagoSdk = new();
 
     private readonly CreatePedidoService _createPedidoService;
 
@@ -49,7 +51,8 @@ public class PedidoServiceTest
             _estoqueRepositoryMock.Object,
             _configuracaoDeFreteServiceMock.Object,
             _itensPedidoRepository.Object,
-            _cobrancaPedidoEcommerceRepository.Object);
+            _cobrancaPedidoEcommerceRepository.Object,
+            _httpClientMercadoPagoSdk.Object);
     }
 
     private static ItemPedidoModel BuildItemValido() => new()
