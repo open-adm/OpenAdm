@@ -235,6 +235,7 @@ public class PedidoRepository(ParceiroContext parceiroContext)
         return await ParceiroContext.Pedidos
             .AsNoTracking()
             .Include(x => x.ItensPedido)
+            .ThenInclude(x => x.Produto)
             .OrderByDescending(x => x.Numero)
             .AsQueryable()
             .Where(x => x.UsuarioId == usuarioId && x.StatusPedido == (StatusPedido)statusPedido)
